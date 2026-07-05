@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ARTIST
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  artistProfile ArtistProfile?
+  bookings      Booking[]       @relation("CustomerBookings")
+  reviews       Review[]        @relation("CustomerReviews")
+}
+
+model ArtistProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio             String?
+  city            String   @default("Hyderabad")
+  experienceYears Int      @default(0)
+  coverImageUrl   String?
+  isPublished     Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  portfolioImages PortfolioImage[]
+  services        Service[]
+  availability    AvailabilitySlot[]
+  bookings        Booking[]
+  reviews         Review[]
+
+  averageRating Float @default(0)
+  reviewCount   Int   @default(0)
+}
+
+model PortfolioImage {
+  id              String        @id @default(uuid())
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  url             String
+  caption         String?
+  createdAt       DateTime      @default(now())
+}
+
+model Service {
+  id              String        @id @default(uuid())
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  price           Decimal       @db.Decimal(10, 2)
+  durationMinutes Int
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  bookings Booking[]
+}
+
+model AvailabilitySlot {
+  id              String        @id @default(uuid())
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  date            DateTime      @db.Date
+  startTime       String
+  endTime         String
+  isBooked        Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+
+  booking Booking?
+
+  @@unique([artistProfileId, date, startTime])
+}
+
+model Booking {
+  id              String        @id @default(uuid())
+  customerId      String
+  customer        User          @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Cascade)
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  serviceId       String
+  service         Service       @relation(fields: [serviceId], references: [id])
+  slotId          String        @unique
+  slot            AvailabilitySlot @relation(fields: [slotId], references: [id])
+  status          BookingStatus @default(PENDING)
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  review Review?
+}
+
+model Review {
+  id              String        @id @default(uuid())
+  bookingId       String        @unique
+  booking         Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        User          @relation("CustomerReviews", fields: [customerId], references: [id], onDelete: Cascade)
+  artistProfileId String
+  artistProfile   ArtistProfile @relation(fields: [artistProfileId], references: [id], onDelete: Cascade)
+  rating          Int
+  comment         String?
+  createdAt       DateTime      @default(now())
+}
